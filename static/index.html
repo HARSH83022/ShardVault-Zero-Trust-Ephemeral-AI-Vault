@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShardVault v2.0 — Zero-Trust Ephemeral AI Vault</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="unlock-screen" class="unlock-overlay">
+    <section class="unlock-card">
+      <div class="brand-lockup">
+        <span class="brand-mark" aria-hidden="true">SV</span>
+        <div>
+          <h1>ShardVault <span>v2.0</span></h1>
+          <p>Zero-Trust Ephemeral AI Vault</p>
+        </div>
+      </div>
+      <p class="unlock-copy">Unlock local encrypted shards. Your master key stays in RAM for this session only.</p>
+      <form id="unlock-form" autocomplete="off">
+        <label for="master-key-input">Master key</label>
+        <input id="master-key-input" type="password" placeholder="Enter master password..." autocomplete="current-password" required autofocus />
+        <button id="unlock-btn" class="btn primary full" type="submit">Unlock workspace</button>
+        <div id="unlock-error" class="error-banner hidden" role="alert"></div>
+      </form>
+      <div class="unlock-status">
+        <span id="unlock-ai-pill" class="status-pill muted">AI: checking</span>
+        <span class="status-pill muted">127.0.0.1 · offline only</span>
+      </div>
+    </section>
+  </div>
+
+  <div id="dashboard" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand-lockup compact">
+        <span class="brand-mark">SV</span>
+        <div>
+          <strong>ShardVault <span>v2.0</span></strong>
+          <small>Zero-Trust Ephemeral AI Vault</small>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="ollama-badge" class="status-pill muted">AI Engine: checking</span>
+        <button id="watcher-toggle" class="status-pill muted" type="button" title="Toggle inbox watcher">Inbox: checking</button>
+        <span class="status-pill shield">Zero-Trust Shield</span>
+        <button id="refresh-btn" class="btn ghost" type="button">Refresh</button>
+        <button id="lock-btn" class="btn secondary" type="button">Lock Session</button>
+      </div>
+    </header>
+
+    <section class="kpi-strip" aria-label="Vault metrics">
+      <article><span>Isolated Shards</span><strong id="metric-vaults">0</strong><small>.svault + legacy .qvault</small></article>
+      <article><span>Total Items</span><strong id="metric-items">0</strong><small>SHA-256 deduplicated</small></article>
+      <article><span>Space Saved</span><strong id="metric-saved">0%</strong><small id="metric-bytes">0 B → 0 B</small></article>
+      <article><span>Live RAM</span><strong id="metric-ram">0 MB</strong><small id="metric-cpu">CPU 0%</small></article>
+      <article><span>Ephemeral Active</span><strong id="metric-ephemeral">0</strong><small>TTL + burn-after-read</small></article>
+    </section>
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <div class="sidebar-title">
+          <div><span class="eyebrow">Workspace</span><h2>Vault Explorer</h2></div>
+          <button id="new-vault-toggle" class="icon-btn" type="button" aria-label="Create shard">+</button>
+        </div>
+        <form id="new-vault-form" class="inline-create hidden">
+          <input id="new-vault-input" type="text" placeholder="new-shard" pattern="[a-zA-Z0-9_-]{1,48}" required />
+          <button class="btn primary" type="submit">Create</button>
+        </form>
+        <ul id="vault-list" class="vault-list" aria-label="Vault shards"></ul>
+        <div class="sidebar-actions">
+          <button id="import-cartridge-btn" class="btn ghost full" type="button">Import Cartridge</button>
+          <button id="export-cartridge-btn" class="btn ghost full" type="button" disabled>Export Cartridge</button>
+        </div>
+        <p class="sidebar-note">Each shard is isolated, compressed, encrypted, and indexed independently.</p>
+      </aside>
+
+      <section class="main-panel">
+        <article class="panel capture-panel">
+          <div class="panel-heading">
+            <div><span class="eyebrow">Capture</span><h2>Quick Add & Autonomous Routing</h2></div>
+            <span id="route-feedback" class="route-feedback">Ready</span>
+          </div>
+          <textarea id="quick-add-text" rows="4" placeholder="Paste code, invoice, task, journal, or a private note..."></textarea>
+          <div class="capture-controls">
+            <div class="control-group">
+              <label for="target-vault-select">Target</label>
+              <select id="target-vault-select"></select>
+              <button id="save-selected-btn" class="btn secondary" type="button">Save to Selected</button>
+            </div>
+            <div class="control-group ephemeral-controls">
+              <label for="ttl-select">TTL</label>
+              <select id="ttl-select">
+                <option value="never">Never</option>
+                <option value="1h">1 hour</option>
+                <option value="24h">24 hours</option>
+                <option value="7d">7 days</option>
+              </select>
+              <label class="switch-label"><input id="burn-toggle" type="checkbox" /><span class="switch"></span>Burn after reading</label>
+            </div>
+            <button id="auto-route-btn" class="btn primary route-button" type="button">Auto-Route & Save</button>
+          </div>
+          <small class="shortcut-hint">Ctrl + Enter captures the current text</small>
+        </article>
+
+        <article class="panel inspector-panel">
+          <div class="inspector-heading">
+            <div>
+              <span class="eyebrow">Selected Shard</span>
+              <h2 id="active-vault-title">Select a vault</h2>
+              <p id="active-vault-stats">No shard selected</p>
+            </div>
+            <div class="inspector-actions">
+              <span id="ratio-badge" class="ratio-badge">ratio 0x · 0% saved</span>
+              <button id="summarize-btn" class="btn secondary small" type="button" disabled>AI Summarize</button>
+              <button id="purge-btn" class="btn ghost small" type="button" disabled>Purge Expired</button>
+              <button id="export-btn" class="btn ghost small" type="button" disabled>Export JSON</button>
+              <button id="forget-btn" class="btn danger-outline small" type="button" disabled>Cryptographic Forget</button>
+            </div>
+          </div>
+
+          <div class="ask-workbench">
+            <div class="ask-bar">
+              <span class="ask-icon" aria-hidden="true">⌕</span>
+              <input id="ask-input" type="text" placeholder="Ask this vault a natural-language question..." disabled />
+              <button id="ask-btn" class="btn primary" type="button" disabled>Ask Vault</button>
+            </div>
+            <div id="ask-panel" class="ask-panel hidden">
+              <div class="answer-head"><strong>Offline RAG Answer</strong><span id="ask-meta" class="status-pill muted"></span></div>
+              <p id="ask-answer"></p>
+              <details id="source-details">
+                <summary>Matched source snippets</summary>
+                <div id="ask-sources"></div>
+              </details>
+              <div id="firewall-audit" class="firewall-audit"></div>
+            </div>
+          </div>
+
+          <div id="summary-panel" class="summary-panel hidden">
+            <div class="answer-head"><strong>Offline Summary</strong><span id="summary-meta" class="status-pill muted"></span></div>
+            <pre id="summary-output"></pre>
+          </div>
+
+          <div class="feed-toolbar">
+            <div><span class="eyebrow">Item Feed</span><strong id="feed-count">0 entries</strong></div>
+            <div class="search-row">
+              <input id="search-input" type="search" placeholder="Filter current shard..." disabled />
+              <button id="search-btn" class="btn ghost small" type="button" disabled>Search</button>
+              <button id="clear-search-btn" class="btn ghost small hidden" type="button">Clear</button>
+            </div>
+          </div>
+          <div id="items-container" class="items-container">
+            <div class="empty-state">Select a shard or capture a new entry.</div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <div id="forget-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="forget-title">
+    <section class="modal-card">
+      <span class="eyebrow danger-text">Destructive operation</span>
+      <h3 id="forget-title">Cryptographic Forget</h3>
+      <p>Overwrite the shard and vector index with random bytes, then unlink both files.</p>
+      <pre id="forget-receipt" class="receipt hidden"></pre>
+      <div class="modal-actions">
+        <button id="forget-cancel-btn" class="btn ghost" type="button">Cancel</button>
+        <button id="forget-confirm-btn" class="btn danger" type="button">Forget Forever</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="cartridge-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cartridge-title">
+    <section class="modal-card">
+      <span class="eyebrow">Portable Brain Cartridge</span>
+      <h3 id="cartridge-title">Export / Import Cartridge</h3>
+      <p id="cartridge-copy">Passphrase-encrypted .cartridge bundle.</p>
+      <input id="cartridge-passphrase" type="password" placeholder="Cartridge passphrase" />
+      <input id="cartridge-file" type="file" accept=".cartridge" class="hidden" />
+      <div class="modal-actions">
+        <button id="cartridge-cancel-btn" class="btn ghost" type="button">Cancel</button>
+        <button id="cartridge-confirm-btn" class="btn primary" type="button">Continue</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
